@@ -3,17 +3,13 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { partner } from "../../lib/supabase";
 import { authAction, mutate } from "../actions";
+import { DashboardView, type Dashboard } from "../dashboard-view";
 
 type Property = { id: string; kind: string; name: string; location: string; description: string; sleeping: string; amenities: string[]; house_rules: string[]; check_in: string; check_out: string; photos: string[]; published: boolean };
 type Room = { id: string; name: string; units: number; capacity: number; nightly_rate: number };
 type Owner = { id: string; email: string; active: boolean };
 type Assignment = { owner_id: string; property_id: string };
 type Booking = { id: string; property_id: string; guest_name: string; guest_phone: string; check_in: string; check_out: string; source: string; status: string; rooms: Record<string, number>; stay_total: number; meal_total: number };
-type Night = { night: string; booked: number; available: number };
-type Movement = Pick<Booking, "id" | "property_id" | "guest_name" | "check_in" | "check_out">;
-type Dashboard = { bookings: number; cancelled: number; arrivals: Movement[]; departures: Movement[]; nights: Night[] };
-
-const dateLabel = (value: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z"));
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 function addDays(value: string, days: number) {
@@ -32,43 +28,6 @@ function PropertySelect({ properties, current, all }: { properties: Property[]; 
     <option value="">{all ? "All properties" : "Choose a property"}</option>
     {properties.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}
   </select>;
-}
-
-function DashboardView({ report, names }: { report: Dashboard; names: Map<string, string> }) {
-  const booked = report.nights.reduce((sum, night) => sum + night.booked, 0);
-  const available = report.nights.reduce((sum, night) => sum + night.available, 0);
-  const max = Math.max(1, ...report.nights.map(n => n.booked + n.available));
-  const lists = [{ label: "Upcoming arrivals", rows: report.arrivals, date: "check_in" }, { label: "Upcoming departures", rows: report.departures, date: "check_out" }] as const;
-  return <div className="dashboard">
-    <div className="dashboard-main">
-      <div className="metrics">{[["Reservations", report.bookings], ["Cancellations", report.cancelled], ["Booked unit nights", booked], ["Available unit nights", available]].map(([label, value]) =>
-        <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-      <section className="panel">
-        <h2>Nightly occupancy</h2>
-        <div className="legend"><span><i />Booked</span><span><i />Available</span></div>
-        <div className="chart" aria-label="Booked and available units by night">
-          {report.nights.map((night, index) => <div key={night.night} className="chart-column">
-            <div className="bar-slot" title={dateLabel(night.night) + " · " + night.booked + " booked · " + night.available + " available"}>
-              <div style={{ height: (night.booked + night.available) / max * 100 + "%" }}>
-                <i style={{ height: (night.booked / Math.max(1, night.booked + night.available)) * 100 + "%" }} />
-              </div>
-            </div>
-            <small>{(index % Math.max(1, Math.ceil(report.nights.length / 5)) === 0) ? dateLabel(night.night) : ""}</small>
-          </div>)}
-          {!report.nights.length && <p className="empty">No inventory in this date range.</p>}
-        </div>
-        {report.nights.length > 0 && <details><summary>View nightly figures</summary><table><thead><tr><th>Night</th><th>Booked</th><th>Available</th></tr></thead><tbody>
-          {report.nights.map(n => <tr key={n.night}><td>{dateLabel(n.night)}</td><td>{n.booked}</td><td>{n.available}</td></tr>)}</tbody></table></details>}
-      </section>
-    </div>
-    <aside className="movement">{lists.map(list => <section key={list.label}>
-      <h2>{list.label}</h2><div className="panel compact">
-        {list.rows.length ? list.rows.map(r => <div className="movement-row" key={r.id}><div><b>{r.guest_name}</b><small>{names.get(r.property_id)}</small></div><time>{dateLabel(r[list.date])}</time></div>)
-          : <p className="empty">None in this date range.</p>}
-        <Link className="secondary" href="/reservations">View reservations</Link>
-      </div>
-    </section>)}</aside>
-  </div>;
 }
 
 function RoomForm({ property, room }: { property: Property; room?: Room }) {

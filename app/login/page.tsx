@@ -17,5 +17,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <button className="primary" disabled={!configuration()}>{recover ? "Send reset link" : "Sign in"}</button>
     </form>
     <p><Link href={recover ? "/login" : "/login?recover=1"}>{recover ? "Back to sign-in" : "Forgot password?"}</Link></p>
+    {!configuration() && <p><Link className="secondary" href="/demo">Explore the portal demo</Link></p>}
   </main>;
 }
