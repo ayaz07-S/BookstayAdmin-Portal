@@ -22,7 +22,7 @@ const bookings: Booking[] = [
   { id: "BS-1044", property_id: "river-house", guest_name: "Arjun Nair", check_in: dates[4], check_out: dates[8], units: 1, source: "Walk-in", status: "confirmed" },
   { id: "BS-1045", property_id: "river-house", guest_name: "Mira Patel", check_in: dates[6], check_out: dates[9], units: 1, source: "Online", status: "pending" },
   { id: "BS-1046", property_id: "soulstone", guest_name: "Tanvi Kapoor", check_in: dates[7], check_out: dates[10], units: 1, source: "Online", status: "confirmed" },
-  { id: "BS-1047", property_id: "river-house", guest_name: "Neil D'Souza", check_in: dates[7], check_out: dates[11], units: 2, source: "Phone", status: "confirmed" },
+  { id: "BS-1047", property_id: "river-house", guest_name: "Neil D'Souza", check_in: dates[8], check_out: dates[11], units: 2, source: "Phone", status: "confirmed" },
   { id: "BS-1048", property_id: "river-house", guest_name: "Rhea Shah", check_in: dates[9], check_out: dates[12], units: 1, source: "Online", status: "cancelled" },
   { id: "BS-1049", property_id: "soulstone", guest_name: "Kavya Joshi", check_in: dates[11], check_out: dates[13], units: 1, source: "Phone", status: "confirmed" },
   { id: "BS-1050", property_id: "river-house", guest_name: "Aditya Menon", check_in: dates[12], check_out: "2026-12-25", units: 2, source: "Online", status: "confirmed" },
