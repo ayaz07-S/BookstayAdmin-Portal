@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-dev/
+*.tsbuildinfo
+.open-next/
+.wrangler/
+.taste-skill/
+.npm-cache/
+.env*
+!.env.example
+next-env.d.ts
+private-data/

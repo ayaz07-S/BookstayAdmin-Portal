@@ -1,0 +1,140 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { configuration, database, partner, portalOrigin, privilegedDatabase } from "../lib/supabase";
+
+const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
+const lines = (data: FormData, key: string) => field(data, key).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+const integer = (data: FormData, key: string) => {
+  const value = field(data, key);
+  if (!/^\d+$/.test(value) || Number(value) > 2147483647) throw new Error("Enter a valid number for " + key);
+  return Number(value);
+};
+
+function go(path: string, key: string, message: string): never {
+  redirect(path + (path.includes("?") ? "&" : "?") + new URLSearchParams({ [key]: message }));
+}
+
+export async function authAction(data: FormData) {
+  const task = field(data, "task");
+  if (task === "signout" && configuration()) {
+    await (await database()).auth.signOut();
+    redirect("/login");
+  }
+  if (!configuration()) go("/login", "error", "Supabase connection is required");
+  const db = await database();
+  if (task === "recover") {
+    await db.auth.resetPasswordForEmail(field(data, "email"), { redirectTo: portalOrigin() + "/auth/confirm" });
+    go("/login", "message", "If your account exists, check your email for a password reset link.");
+  }
+  const password = String(data.get("password") ?? "");
+  if (task === "password") {
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) go("/login", "error", "Open a new invite or recovery link");
+    if (password.length < 12) go("/password", "error", "Use at least 12 characters");
+    const { error } = await db.auth.updateUser({ password });
+    if (error) go("/password", "error", error.message);
+    redirect("/");
+  }
+  const { error } = await db.auth.signInWithPassword({ email: field(data, "email"), password });
+  if (error) go("/login", "error", "Check your email and password");
+  redirect("/");
+}
+
+export async function mutate(data: FormData) {
+  const { db, admin } = await partner();
+  const task = field(data, "task");
+  const property = field(data, "property");
+  const section = ["edit", "upload", "create", "publish", "room", "night"].includes(task) ? "listings"
+    : ["invite", "assignment", "active"].includes(task) ? "owners" : "reservations";
+  const path = "/" + section + (property && section === "listings" ? "?" + new URLSearchParams({ property }) : "");
+
+  try {
+    if (["invite", "assignment", "active", "create", "publish"].includes(task) && !admin) throw new Error("Administrator access required");
+    const rpc = async (name: string, args: Record<string, unknown>) => {
+      const { error } = await db.rpc(name, args);
+      if (error) throw new Error(error.message);
+    };
+
+    switch (task) {
+      case "invite": {
+        const client = privilegedDatabase();
+        const email = field(data, "email").toLowerCase();
+        const { data: { user }, error } = await client.auth.admin.inviteUserByEmail(email, { redirectTo: portalOrigin() + "/auth/confirm" });
+        if (error || !user) throw new Error(error?.message ?? "Invitation could not be created");
+        const result = await client.from("partner_accounts").insert({ id: user.id, email, role: "owner" });
+        if (result.error) throw new Error(result.error.message);
+        break;
+      }
+      case "assignment": {
+        const owner = field(data, "owner");
+        const records = db.from("partner_assignments");
+        const result = field(data, "mode") === "remove"
+          ? await records.delete().eq("owner_id", owner).eq("property_id", property)
+          : await records.upsert({ owner_id: owner, property_id: property }, { ignoreDuplicates: true });
+        if (result.error) throw new Error(result.error.message);
+        break;
+      }
+      case "active":
+        await rpc("partner_set_owner_active", { p_owner: field(data, "owner"), p_active: field(data, "active") === "true" });
+        break;
+      case "create":
+      case "publish":
+        await rpc("partner_admin_property", { p_id: property, p_name: field(data, "name"), p_kind: field(data, "kind"), p_published: task === "create" ? null : field(data, "published") === "true" });
+        break;
+      case "edit": {
+        const { error } = await db.from("partner_properties").update({
+          name: field(data, "name"), location: field(data, "location"), description: field(data, "description"),
+          sleeping: field(data, "sleeping"), amenities: lines(data, "amenities"), house_rules: lines(data, "rules"),
+          check_in: field(data, "check_in"), check_out: field(data, "check_out"), photos: lines(data, "photos"),
+        }).eq("id", property).select("id").single();
+        if (error) throw new Error(error.message);
+        break;
+      }
+      case "upload": {
+        const file = data.get("photo");
+        if (!(file instanceof File) || !file.size || file.size > 4194304) throw new Error("Choose a photo up to 4 MB");
+        const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
+        const extension = extensions[file.type];
+        if (!extension) throw new Error("Choose a JPEG, PNG, WebP or AVIF image");
+        const path = property + "/" + crypto.randomUUID() + "." + extension;
+        const bucket = db.storage.from("partner-photos");
+        const { error } = await bucket.upload(path, file, { contentType: file.type });
+        if (error) throw new Error(error.message);
+        try {
+          await rpc("partner_append_photo", { p_property: property, p_path: path });
+        } catch (error) {
+          await bucket.remove([path]);
+          throw error;
+        }
+        break;
+      }
+      case "room":
+        await rpc("partner_save_room", { p_property: property, p_room: field(data, "room") || null, p_name: field(data, "name"), p_units: integer(data, "units"), p_capacity: integer(data, "capacity"), p_rate: integer(data, "rate") });
+        break;
+      case "night": {
+        const mode = field(data, "mode");
+        await rpc("partner_save_nights", { p_property: property, p_room: field(data, "room"), p_start: field(data, "start"), p_end: field(data, "end"),
+          p_rate: mode === "rate" ? integer(data, "rate") : null, p_blocked: mode === "block" ? true : mode === "open" ? false : null });
+        break;
+      }
+      case "reserve": {
+        if (!["phone", "walk-in"].includes(field(data, "source"))) throw new Error("Select phone or walk-in");
+        const rooms = Object.fromEntries([...data.entries()].filter(([key, value]) => key.startsWith("room:") && value && value !== "0").map(([key]) => [key.slice(5), integer(data, key)]));
+        await rpc("partner_reserve", { p_property: property, p_request: field(data, "request"), p_source: field(data, "source"),
+          p_start: field(data, "start"), p_end: field(data, "end"), p_name: field(data, "name"), p_phone: field(data, "phone"),
+          p_guests: integer(data, "guests"), p_meal: data.has("meal"), p_rooms: rooms });
+        break;
+      }
+      case "status":
+        await rpc("partner_reservation_status", { p_id: field(data, "reservation"), p_status: field(data, "status") });
+        break;
+      default:
+        throw new Error("Unknown action");
+    }
+  } catch (error) {
+    if (error instanceof Error) go(path, "error", error.message);
+    go(path, "error", "The change could not be saved");
+  }
+  go(path, "message", "Saved");
+}
