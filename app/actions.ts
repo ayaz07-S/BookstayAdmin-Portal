@@ -1,9 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { configuration, database, partner, portalOrigin, privilegedDatabase } from "../lib/supabase";
+import { configuration, database, partner, privilegedDatabase } from "../lib/supabase";
 import { endTestSession, startTestSession, testLoginEnabled } from "../lib/test-login";
 import { bookingStatuses, validDate } from "../lib/portal-model";
+
+import { accountEmail, createPortalAccount, validPassword } from "../lib/manual-account.mjs";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const lines = (data: FormData, key: string) => field(data, key).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -25,28 +27,24 @@ export async function authAction(data: FormData) {
     redirect("/login");
   }
   if (task === "signin" && testLoginEnabled()) {
-    if (!await startTestSession(field(data, "email"), String(data.get("password") ?? ""))) {
+    if (!await startTestSession(field(data, "accountId"), String(data.get("password") ?? ""))) {
       go("/login", "error", "Check your test account ID and password");
     }
     redirect("/dashboard");
   }
   if (!configuration()) go("/login", "error", "Supabase connection is required");
   const db = await database();
-  if (task === "recover") {
-    await db.auth.resetPasswordForEmail(field(data, "email"), { redirectTo: portalOrigin() + "/auth/confirm" });
-    go("/login", "message", "If your account exists, check your email for a password reset link.");
-  }
+  if (task !== "signin") go("/login", "error", "Unknown sign-in action");
+  const email = accountEmail(field(data, "accountId"));
   const password = String(data.get("password") ?? "");
-  if (task === "password") {
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) go("/login", "error", "Open a new invite or recovery link");
-    if (password.length < 12) go("/password", "error", "Use at least 12 characters");
-    const { error } = await db.auth.updateUser({ password });
-    if (error) go("/password", "error", error.message);
-    redirect("/");
+  if (!email) go("/login", "error", "Check your account ID and password");
+  const { data: auth, error } = await db.auth.signInWithPassword({ email, password });
+  if (error || !auth.user) go("/login", "error", "Check your account ID and password");
+  const account = await db.from("portal_accounts").select("id").eq("id", auth.user.id).eq("active", true).maybeSingle();
+  if (!account.data) {
+    await db.auth.signOut({ scope: "local" });
+    go("/login", "error", "This account does not have portal access");
   }
-  const { error } = await db.auth.signInWithPassword({ email: field(data, "email"), password });
-  if (error) go("/login", "error", "Check your email and password");
   redirect("/");
 }
 
@@ -55,7 +53,7 @@ export async function mutate(data: FormData) {
   const task = field(data, "task");
   const property = field(data, "property");
   const section = ["edit", "photos", "upload", "create", "publish", "room", "night"].includes(task) ? "listings"
-    : ["invite", "assignment", "active"].includes(task) ? "owners" : "reservations";
+    : ["createOwner", "resetOwnerPassword", "assignment", "active"].includes(task) ? "owners" : "reservations";
   const query = new URLSearchParams();
   if (property && (section === "listings" || section === "reservations")) query.set("property", property);
   if (task === "photos" || task === "upload") query.set("tab", "photos");
@@ -75,20 +73,25 @@ export async function mutate(data: FormData) {
   const path = "/" + section + (query.size ? "?" + query : "");
 
   try {
-    if (["invite", "assignment", "active", "create", "publish"].includes(task) && !admin) throw new Error("Administrator access required");
+    if (["createOwner", "resetOwnerPassword", "assignment", "active", "create", "publish"].includes(task) && !admin) throw new Error("Administrator access required");
     const rpc = async (name: string, args: Record<string, unknown>) => {
       const { error } = await db.rpc(name, args);
       if (error) throw new Error(error.message);
     };
 
     switch (task) {
-      case "invite": {
+      case "createOwner":
+        await createPortalAccount(privilegedDatabase(), field(data, "accountId"), String(data.get("password") ?? ""), "owner");
+        break;
+      case "resetOwnerPassword": {
+        const id = field(data, "owner");
+        const password = String(data.get("password") ?? "");
+        if (!validPassword(password)) throw new Error("Use at least 12 characters with a letter and a digit, and at most 72 bytes.");
         const client = privilegedDatabase();
-        const email = field(data, "email").toLowerCase();
-        const { data: { user }, error } = await client.auth.admin.inviteUserByEmail(email, { redirectTo: portalOrigin() + "/auth/confirm" });
-        if (error || !user) throw new Error(error?.message ?? "Invitation could not be created");
-        const result = await client.from("portal_accounts").insert({ id: user.id, email, role: "owner" });
-        if (result.error) throw new Error(result.error.message);
+        const owner = await client.from("portal_accounts").select("id").eq("id", id).eq("role", "owner").maybeSingle();
+        if (!owner.data) throw new Error("Property owner account not found");
+        const { error } = await client.auth.admin.updateUserById(id, { password });
+        if (error) throw new Error(error.message);
         break;
       }
       case "assignment": {

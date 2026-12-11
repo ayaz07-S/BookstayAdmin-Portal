@@ -1,22 +1,22 @@
 # Bookstay Partners
 
-Private Next.js portal for Bookstay administrators and invited property owners. The Cloudflare Worker is named `bookstay-partners`. This checkout is in `I:\Playground\Bookstays Admin-Portal`. The guest integration lives in the separate StayVilla checkout.
+Private Next.js portal for Bookstay administrators and property owners. The Cloudflare Worker is named `bookstay-partners`. This checkout is in `I:\Playground\Bookstays Admin-Portal`. The guest integration lives in the separate StayVilla checkout.
 
 ## Local setup
 
 For local UI testing before connecting Supabase, set `BOOKSTAY_TEST_LOGIN=1` and a random `BOOKSTAY_TEST_SESSION_KEY` of at least 32 characters. Sign in as `admin` with `admin@admin` for the administrator view, or as `soulstone` with `soulstone@soulstone` for the Soulstone Villa owner view. Both accounts use read-only sample records and are disabled whenever any Supabase credential is present. For the hosted test login, set `BOOKSTAY_TEST_SESSION_KEY` as a Worker secret. Set `BOOKSTAY_TEST_LOGIN=0` to explicitly turn off test access.
 
 1. Use Node 22 or newer and run `npm ci`.
-2. Create a local `.env` file with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `PORTAL_ORIGIN`. Use `http://localhost:3000` for the local portal origin. The server uses the service-role key to send owner invitations.
+2. Create a local `.env` file with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The server uses the service-role key to manage portal accounts.
 3. Apply the migrations in order to the Supabase project shared by the portal and the guest site. Existing guest migrations remain in StayVilla.
-4. Configure SMTP and add the exact portal callback URL ending in /auth/confirm to the shared Auth redirect allowlist. The portal supports standard Supabase invite and recovery links and server-side token-hash links.
-5. Run `node --env-file=.env scripts/bootstrap.mjs admin@example.com` with the named administrator's email. Run `npm run dev` to open the portal.
+4. Set `BOOKSTAY_ADMIN_ID` and `BOOKSTAY_ADMIN_PASSWORD` in the ignored local `.env`. Use 3–32 letters, digits, hyphens or underscores for the ID, starting with a letter or digit. Use a unique password of at least 12 characters with a letter and a digit.
+5. Run `node --env-file=.env scripts/bootstrap.mjs` to create the first administrator. Sign in with the account ID and password, then create and assign property owners under Owners.
 
 ## Preview deployment
 
-Apply `supabase/preview.sql` only in the preview Supabase project. Point both preview applications to that same project. Provision the preview administrator and two owners with `node --env-file=.env scripts/bootstrap.mjs <admin-email> <soulstone-owner-email> <hotel-owner-email>`. Open each invitation and set a password. The two owners are assigned to Soulstone and the test hotel respectively.
+Apply `supabase/preview.sql` only in the preview Supabase project. Point both preview applications to that project. Bootstrap a preview administrator, then create two owner accounts under Owners and assign them to Soulstone and the test hotel.
 
-Set the Worker runtime secrets `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `PORTAL_ORIGIN` through Wrangler, then deploy with `npm run deploy`. The portal is gated by Supabase Auth. Apply Cloudflare Access to restrict access to the guest preview when using test inventory. [Cloudflare OpenNext deployment guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/)
+Set the Worker runtime secrets `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` through Wrangler, then deploy with `npm run deploy`. The portal is gated by Supabase Auth. Apply Cloudflare Access to restrict access to the guest preview when using test inventory. [Cloudflare OpenNext deployment guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/)
 
 In the StayVilla preview build, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the preview project, and set `BOOKSTAY_SHARED_INVENTORY=1` to enable the published catalog and request checkout. The shared checkout creates a pending online reservation and returns its reference. Bookstay confirms it and handles payment separately. Pending reservations hold inventory until the administrator confirms or cancels them.
 

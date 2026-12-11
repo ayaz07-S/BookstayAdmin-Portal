@@ -7,6 +7,7 @@ import { testAccount } from "../../lib/test-login";
 import { testCalendar, testDashboard, testData } from "../../lib/test-data";
 import { authAction } from "../actions";
 import { DashboardView, type Dashboard } from "../dashboard-view";
+import { accountIdPattern, accountLabel } from "../../lib/manual-account.mjs";
 import { Brand } from "../brand";
 import { Form, PropertySelect, PropertyStatus } from "../portal-controls";
 import { Listings, listingTabs, listingUrl, type ListingTab } from "../property-workspace";
@@ -78,12 +79,13 @@ function Reservations({ properties, property, rooms, bookings, admin, names, pag
 
 function Owners({ owners, properties, assignments }: { owners: Owner[]; properties: Property[]; assignments: Assignment[] }) {
   return <>
-    <section className="panel"><h2>Invite a property owner</h2><Form task="invite" className="filters">
-      <label>Email<input name="email" type="email" required /></label><button className="primary">Send invitation</button>
+    <section className="panel"><h2>Create property owner account</h2><Form task="createOwner" className="filters">
+      <label>Account ID<input name="accountId" pattern={accountIdPattern} required autoComplete="off" /></label><label>Password<input name="password" type="password" minLength={12} autoComplete="new-password" required /></label><button className="primary">Create account</button>
     </Form></section>
     {owners.map(o => <section key={o.id} className="panel">
-      <div className="heading"><h2>{o.email}</h2><span className="status">{o.active ? "Active" : "Inactive"}</span>
+      <div className="heading"><h2>{accountLabel(o.email)}</h2><span className="status">{o.active ? "Active" : "Inactive"}</span>
       <Form task="active" className="inline"><input type="hidden" name="owner" value={o.id} /><button name="active" value={String(!o.active)}>{o.active ? "Deactivate" : "Reactivate"}</button></Form></div>
+      <details><summary>Set a new password</summary><Form task="resetOwnerPassword" className="filters"><input type="hidden" name="owner" value={o.id} /><label>New password<input name="password" type="password" minLength={12} autoComplete="new-password" required /></label><button>Save password</button></Form></details>
       <div className="assignments">{assignments.filter(a => a.owner_id === o.id).map(a => <Form task="assignment" property={a.property_id} key={a.property_id} className="inline">
         <span>{properties.find(p => p.id === a.property_id)?.name}</span><input type="hidden" name="owner" value={o.id} /><button name="mode" value="remove">Remove assignment</button>
       </Form>)}</div>
@@ -206,7 +208,7 @@ export default async function Section({ params, searchParams }: { params: Promis
 
   return <div className="shell" data-ui>
     <header><Brand light />
-      <div className="account"><div className="account-name"><strong>{session?.account.email ?? test?.id}</strong><span className="role">{admin ? "Administrator" : "Property owner"}</span></div><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
+      <div className="account"><div className="account-name"><strong>{session ? accountLabel(session.account.email) : test?.id}</strong><span className="role">{admin ? "Administrator" : "Property owner"}</span></div><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
     <nav aria-label="Portal">{Object.entries(sections).filter(([key]) => admin || key !== "owners").map(([key, label]) =>
       <Link key={key} href={key === "listings" && property ? listingUrl(property.id) : key === "reservations" && property ? "/reservations?" + new URLSearchParams({ property: property.id }) : "/" + key} aria-current={key === section ? "page" : undefined}>{label}</Link>)}</nav>
     <main>
@@ -225,7 +227,7 @@ export default async function Section({ params, searchParams }: { params: Promis
       </div>}
       {report && <><form className="filters filter-bar">
         {properties.length !== 1 && <label>Property<PropertySelect properties={properties} current={property?.id} all /></label>}
-        {admin && <label>Owner<select name="owner" defaultValue={owner ?? ""}><option value="">All owners</option>{owners.map(o => <option key={o.id} value={o.id}>{o.email}</option>)}</select></label>}
+        {admin && <label>Owner<select name="owner" defaultValue={owner ?? ""}><option value="">All owners</option>{owners.map(o => <option key={o.id} value={o.id}>{accountLabel(o.email)}</option>)}</select></label>}
         <label>From<input type="date" name="start" defaultValue={start} required /></label><label>Through<input type="date" name="end" defaultValue={end} required /></label><button>Apply filters</button>
       </form><DashboardView names={names} report={report} />
       <PropertyList properties={filteredProperties} /></>}
