@@ -112,6 +112,7 @@ fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
 .metrics div { padding: 12px 15px; }
 .metrics strong { color: var(--accent); font-size: 30px; font-weight: 500; line-height: 1.2; }
 .chart { gap: clamp(2px, .5vw, 8px); }
+.chart-column { grid-template-columns: minmax(0, 1fr); }
 .bar-slot > div { max-width: 45px; margin-inline: auto; }
 .occupancy .chart { margin-top: 16px; }
 .occupancy details { color: var(--deep); font-size: 13px; }
@@ -142,8 +143,16 @@ td:nth-child(4), td:nth-child(5), th:nth-child(4), th:nth-child(5) { text-align:
   .dashboard { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .metrics div { padding: 12px; }
   .page-heading h1 { font-size: 35px; }
-  .filter-bar select { min-width: 0; }
-  .filter-bar label { min-width: 0; }
+  .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .filter-bar select, .filter-bar label { min-width: 0; }
   .property-grid { grid-template-columns: 1fr; }
   .account-name { display: none; }
+  .shell > nav {
+    display: grid;
+    grid-template-columns: .9fr 1.35fr 1fr .7fr;
+    gap: 2px;
+    padding-inline: 8px;
+    white-space: normal;
+  }
+  .shell > nav a { justify-content: center; padding: 6px 3px; text-align: center; font-size: 12px; }
 }
