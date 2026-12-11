@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { partner } from "../../lib/supabase";
 import { authAction, mutate } from "../actions";
 import { DashboardView, type Dashboard } from "../dashboard-view";
+import { Brand } from "../brand";
 
 type Property = { id: string; kind: string; name: string; location: string; description: string; sleeping: string; amenities: string[]; house_rules: string[]; check_in: string; check_out: string; photos: string[]; published: boolean };
 type Room = { id: string; name: string; units: number; capacity: number; nightly_rate: number };
@@ -184,7 +185,7 @@ export default async function Section({ params, searchParams }: { params: Promis
     .in("property_id", property ? [property.id] : ids).order("check_in", { ascending: false }).order("id").range((page - 1) * 40, page * 40)) : [];
 
   return <div className="shell" data-ui>
-    <header><Link className="wordmark" href="/"><span className="mark" aria-hidden="true" /> Bookstay Partners</Link>
+    <header><Brand light />
       <div className="account"><span>{account.email}</span><span className="role">{admin ? "Administrator" : "Property owner"}</span><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
     <nav aria-label="Portal">{Object.entries(sections).filter(([key]) => admin || key !== "owners").map(([key, label]) =>
       <Link key={key} href={"/" + key} aria-current={key === section ? "page" : undefined}>{label}</Link>)}</nav>

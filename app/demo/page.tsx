@@ -1,7 +1,5 @@
-import { Suspense } from "react";
-import Demo from "./demo";
-import "./demo.css";
+import { redirect } from "next/navigation";
 
-export default function DemoPage() {
-  return <Suspense fallback={<main>Loading demo…</main>}><Demo /></Suspense>;
+export default function FormerDemoPage() {
+  redirect("/");
 }
