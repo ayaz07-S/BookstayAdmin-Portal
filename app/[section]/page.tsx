@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { partner } from "../../lib/supabase";
 import { addDays, today, type Property, type Room, type Owner, type Assignment, type Booking } from "../../lib/portal-model";
-import { hasTestSession, testLoginEnabled } from "../../lib/test-login";
+import { testAccount, testLoginEnabled } from "../../lib/test-login";
 import { testDashboard, testData } from "../../lib/test-data";
 import { authAction, mutate } from "../actions";
 import { DashboardView, type Dashboard } from "../dashboard-view";
@@ -170,24 +170,24 @@ export default async function Section({ params, searchParams }: { params: Promis
   const { section: slug } = await params;
   if (!Object.hasOwn(sections, slug)) notFound();
   const section = slug as keyof typeof sections;
-  const test = await hasTestSession();
+  const test = await testAccount();
   const fixture = test ? testData() : null;
   const session = test ? null : await partner();
   const db = session?.db;
-  const admin = test || session?.admin === true;
+  const admin = test?.role === "admin" || session?.admin === true;
   if (section === "owners" && !admin) notFound();
   const query = await searchParams;
-  const assignments = fixture?.assignments ?? (!admin || section === "owners" || section === "dashboard"
+  const assignments = fixture?.assignments.filter(a => admin || a.owner_id === test?.ownerId) ?? (!admin || section === "owners" || section === "dashboard"
     ? result<Assignment[]>(await db!.from("partner_assignments").select("*")) : []);
   const queryProperties = db?.from("partner_properties").select("*").order("name");
-  const properties = fixture?.properties ?? (admin ? result<Property[]>(await queryProperties!)
+  const properties = fixture?.properties.filter(p => admin || assignments.some(a => a.property_id === p.id)) ?? (admin ? result<Property[]>(await queryProperties!)
     : assignments.length ? result<Property[]>(await queryProperties!.in("id", assignments.map(a => a.property_id))) : []);
   const ids = properties.map(p => p.id);
   const names = new Map(properties.map(p => [p.id, p.name]));
   if (normalize(query.property) && !ids.includes(normalize(query.property))) notFound();
   const property = properties.find(p => p.id === normalize(query.property)) ?? (section === "listings" ? properties[0] : undefined);
-  const owners = fixture?.owners ?? (admin && ["dashboard", "owners"].includes(section)
-    ? result<Owner[]>(await db!.from("partner_accounts").select("id,email,active").eq("role", "owner").order("email")) : []);
+  const owners = admin && ["dashboard", "owners"].includes(section)
+    ? fixture?.owners ?? result<Owner[]>(await db!.from("partner_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
   const owner = owners.find(o => o.id === normalize(query.owner))?.id;
   const rooms = property && ["listings","reservations"].includes(section)
     ? fixture?.rooms.filter(room => room.property_id === property.id) ??
@@ -207,19 +207,19 @@ export default async function Section({ params, searchParams }: { params: Promis
     }));
   const page = Math.max(1, Math.min(100000, Math.floor(Number(normalize(query.page))) || 1));
   const bookings = section !== "reservations" || !ids.length ? [] : fixture
-    ? fixture.bookings.filter(b => !property || b.property_id === property.id)
+    ? fixture.bookings.filter(b => ids.includes(b.property_id) && (!property || b.property_id === property.id))
       .sort((a, b) => b.check_in.localeCompare(a.check_in)).slice((page - 1) * 40, page * 40 + 1)
     : result<Booking[]>(await db!.from("partner_reservations").select("*")
       .in("property_id", property ? [property.id] : ids).order("check_in", { ascending: false }).order("id").range((page - 1) * 40, page * 40));
 
   return <div className="shell" data-ui>
     <header><Brand light />
-      <div className="account"><div className="account-name"><strong>{session?.account.email ?? "admin"}</strong><span className="role">{admin ? "Administrator" : "Property owner"}</span></div><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
+      <div className="account"><div className="account-name"><strong>{session?.account.email ?? test?.id}</strong><span className="role">{admin ? "Administrator" : "Property owner"}</span></div><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
     <nav aria-label="Portal">{Object.entries(sections).filter(([key]) => admin || key !== "owners").map(([key, label]) =>
       <Link key={key} href={"/" + key} aria-current={key === section ? "page" : undefined}>{label}</Link>)}</nav>
     <main>
-      <div className="heading page-heading"><div><h1>{sections[section]}</h1><p>{sectionDetails[section]}</p></div>
-        {section === "dashboard" && <Link className="primary" href="/reservations?new=1">New reservation</Link>}
+      <div className="heading page-heading"><div><h1>{sections[section]}</h1><p>{!admin && properties.length === 1 ? properties[0].name + " · " : ""}{sectionDetails[section]}</p></div>
+        {section === "dashboard" && <Link className="primary" href={"/reservations?" + new URLSearchParams(properties.length === 1 ? { new: "1", property: properties[0].id } : { new: "1" })}>New reservation</Link>}
       </div>
       {test && <p className="notice test-notice">Test access · Sample data with read-only forms.</p>}
       {typeof query.error === "string" && <p role="alert" className="notice error">{query.error}</p>}

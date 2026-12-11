@@ -20,7 +20,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     {message && <p className="notice" role="status">{message}</p>}
     <form action={authAction} className="fields">
       <input type="hidden" name="task" value={recover ? "recover" : "signin"} />
-      <label>{test ? "Admin ID" : "Email"}<input name="email" type={test ? "text" : "email"} required autoComplete="username" /></label>
+      <label>{test ? "Account ID" : "Email"}<input name="email" type={test ? "text" : "email"} required autoComplete="username" /></label>
       {!recover && <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>}
       <button className="primary" disabled={!ready}>{recover ? "Send reset link" : "Sign in"}</button>
     </form>

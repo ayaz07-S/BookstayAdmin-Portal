@@ -25,7 +25,7 @@ export async function authAction(data: FormData) {
   }
   if (task === "signin" && testLoginEnabled()) {
     if (!await startTestSession(field(data, "email"), String(data.get("password") ?? ""))) {
-      go("/login", "error", "Check your test ID and password");
+      go("/login", "error", "Check your test account ID and password");
     }
     redirect("/dashboard");
   }

@@ -4,7 +4,7 @@ Private Next.js portal for Bookstay administrators and invited property owners. 
 
 ## Local setup
 
-For local UI testing before connecting Supabase, set `BOOKSTAY_TEST_LOGIN=1` and a random `BOOKSTAY_TEST_SESSION_KEY` of at least 32 characters. Sign in as `admin` with `admin@admin`. This account opens the portal with read-only sample records and is disabled whenever any Supabase credential is present. For the hosted test login, set `BOOKSTAY_TEST_SESSION_KEY` as a Worker secret. Set `BOOKSTAY_TEST_LOGIN=0` to explicitly turn off test access.
+For local UI testing before connecting Supabase, set `BOOKSTAY_TEST_LOGIN=1` and a random `BOOKSTAY_TEST_SESSION_KEY` of at least 32 characters. Sign in as `admin` with `admin@admin` for the administrator view, or as `soulstone` with `soulstone@soulstone` for the Soulstone Villa owner view. Both accounts use read-only sample records and are disabled whenever any Supabase credential is present. For the hosted test login, set `BOOKSTAY_TEST_SESSION_KEY` as a Worker secret. Set `BOOKSTAY_TEST_LOGIN=0` to explicitly turn off test access.
 
 1. Use Node 22 or newer and run `npm ci`.
 2. Copy `.env.example` to `.env.local` and fill in the Supabase URL, publishable key and portal origin. Set the service-role key only on the portal server. It is required for owner invitations.
