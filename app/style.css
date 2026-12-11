@@ -80,3 +80,70 @@ button,.secondary,.primary{cursor:pointer;display:inline-flex;align-items:center
   .shell .wordmark { gap: 8px; }
   .shell .wordmark span { padding-left: 8px; }
 }
+
+/* The portal uses the guest site's forest, cream, sand and gold. */
+.shell {
+  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-rows: 72px 1fr;
+}
+.shell > header { padding-inline: 28px; }
+.shell > nav { background: #f3f0e9; padding: 24px 16px; }
+.shell > nav a { padding: 11px 13px; }
+.shell > nav a[aria-current] { background: #e3e9e2; color: var(--deep); font-weight: 700; }
+.shell > main { width: 100%; max-width: 1520px; padding: 28px clamp(20px, 3vw, 42px); }
+.account-name { display: grid; gap: 0; text-align: right; }
+.account-name strong { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.page-heading { justify-content: space-between; gap: 16px; }
+.page-heading h1 {
+  font: 400 clamp(32px, 3.4vw, 47px)/1.12 "Bodoni Moda", Georgia, serif;
+  letter-spacing: -.035em;
+}
+.page-heading p { color: var(--muted); margin-top: 5px; }
+.page-heading .primary { padding-inline: 15px; }
+.test-notice { background: var(--gold-tint); border-color: var(--gold); color: #624e2c; padding: 8px 12px; }
+.filter-bar { padding: 13px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.filter-bar select { min-width: 124px; }
+.filter-bar button:hover { border-color: var(--accent); }
+fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.panel fieldset:disabled input, .panel fieldset:disabled select, .panel fieldset:disabled textarea { background: var(--ground); }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.section-title a { font-size: 12px; font-weight: 600; }
+.dashboard { grid-template-columns: minmax(0, 1fr) minmax(235px, 31%); align-items: start; }
+.metrics div { padding: 12px 15px; }
+.metrics strong { color: var(--accent); font-size: 30px; font-weight: 500; line-height: 1.2; }
+.chart { gap: clamp(2px, .5vw, 8px); }
+.bar-slot > div { max-width: 45px; margin-inline: auto; }
+.occupancy .chart { margin-top: 16px; }
+.occupancy details { color: var(--deep); font-size: 13px; }
+.movement h2 { margin: 0; }
+.movement .panel { padding: 12px 14px; }
+.movement .panel > * + * { margin-top: 0; }
+.movement .panel .section-title { padding-bottom: 5px; }
+.movement-row:last-child { border-bottom: 0; }
+.movement-row time { flex: none; color: var(--accent); padding-left: 8px; }
+.property-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.property-link { display: flex; align-items: center; gap: 9px; min-height: 65px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; }
+.property-link:hover { background: var(--ground); border-color: var(--gold); }
+.property-link img { flex: none; width: 53px; height: 40px; object-fit: cover; border-radius: 4px; }
+.property-link strong, .property-link small { display: block; }
+.property-link .status { margin-left: auto; }
+td:nth-child(4), td:nth-child(5), th:nth-child(4), th:nth-child(5) { text-align: right; }
+@media (max-width: 1120px) {
+  .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .shell > header { height: 64px; }
+  .shell > nav { padding: 4px 16px; }
+}
+@media (max-width: 690px) {
+  .shell > header, .shell > main { padding-inline: 16px; }
+  .shell > main { padding-block: 20px; gap: 16px; }
+  .dashboard { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .metrics div { padding: 12px; }
+  .page-heading h1 { font-size: 35px; }
+  .filter-bar select { min-width: 0; }
+  .filter-bar label { min-width: 0; }
+  .property-grid { grid-template-columns: 1fr; }
+  .account-name { display: none; }
+}

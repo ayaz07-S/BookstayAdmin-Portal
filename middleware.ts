@@ -5,7 +5,10 @@ export async function middleware(request: NextRequest) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   let response = NextResponse.next({ request });
-  if (!url || !key) return response;
+  if (!url || !key) {
+    if (process.env.BOOKSTAY_TEST_LOGIN === "1") response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   const db = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),

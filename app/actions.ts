@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { configuration, database, partner, portalOrigin, privilegedDatabase } from "../lib/supabase";
+import { endTestSession, startTestSession, testLoginEnabled } from "../lib/test-login";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const lines = (data: FormData, key: string) => field(data, key).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -17,9 +18,16 @@ function go(path: string, key: string, message: string): never {
 
 export async function authAction(data: FormData) {
   const task = field(data, "task");
-  if (task === "signout" && configuration()) {
-    await (await database()).auth.signOut();
+  if (task === "signout") {
+    await endTestSession();
+    if (configuration()) await (await database()).auth.signOut();
     redirect("/login");
+  }
+  if (task === "signin" && testLoginEnabled()) {
+    if (!await startTestSession(field(data, "email"), String(data.get("password") ?? ""))) {
+      go("/login", "error", "Check your test ID and password");
+    }
+    redirect("/dashboard");
   }
   if (!configuration()) go("/login", "error", "Supabase connection is required");
   const db = await database();

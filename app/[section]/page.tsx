@@ -1,27 +1,37 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { partner } from "../../lib/supabase";
+import { addDays, today, type Property, type Room, type Owner, type Assignment, type Booking } from "../../lib/portal-model";
+import { hasTestSession, testLoginEnabled } from "../../lib/test-login";
+import { testDashboard, testData } from "../../lib/test-data";
 import { authAction, mutate } from "../actions";
 import { DashboardView, type Dashboard } from "../dashboard-view";
 import { Brand } from "../brand";
 
-type Property = { id: string; kind: string; name: string; location: string; description: string; sleeping: string; amenities: string[]; house_rules: string[]; check_in: string; check_out: string; photos: string[]; published: boolean };
-type Room = { id: string; name: string; units: number; capacity: number; nightly_rate: number };
-type Owner = { id: string; email: string; active: boolean };
-type Assignment = { owner_id: string; property_id: string };
-type Booking = { id: string; property_id: string; guest_name: string; guest_phone: string; check_in: string; check_out: string; source: string; status: string; rooms: Record<string, number>; stay_total: number; meal_total: number };
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-function addDays(value: string, days: number) {
-  const date = new Date(value + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 function Form({ task, property, children, className = "fields" }: { task: string; property?: string; className?: string; children: ReactNode }) {
+  if (testLoginEnabled()) return <fieldset disabled className={className}>{children}</fieldset>;
   return <form action={mutate} className={className}><input type="hidden" name="task" value={task} />
     {property && <input type="hidden" name="property" value={property} />}{children}</form>;
+}
+
+function PropertyStatus({ property }: { property: Property }) {
+  return <span className={"status" + (property.published ? "" : " pending")}>{property.published ? "Published" : "Draft"}</span>;
+}
+
+function PropertyList({ properties }: { properties: Property[] }) {
+  return <section className="panel property-list">
+    <div className="section-title"><h2>Properties</h2><Link href="/listings">Manage listings</Link></div>
+    {properties.length ? <div className="property-grid">{properties.slice(0, 3).map(p =>
+      <Link key={p.id} href={"/listings?" + new URLSearchParams({ property: p.id })} className="property-link">
+        {p.id === "soulstone-villa" && <Image src="/brand/soulstone-villa.webp" alt="" width={68} height={48} unoptimized />}
+        <div><strong>{p.name}</strong><small>{p.location || (p.kind === "villa" ? "Villa" : "Hotel")}</small></div>
+        <PropertyStatus property={p} />
+      </Link>)}</div> : <p className="empty">No properties match your filters.</p>}
+  </section>;
 }
 
 function PropertySelect({ properties, current, all }: { properties: Property[]; current?: string; all?: boolean }) {
@@ -44,14 +54,14 @@ function RoomForm({ property, room }: { property: Property; room?: Room }) {
 
 function Listings({ properties, property, rooms, admin }: { properties: Property[]; property?: Property; rooms: Room[]; admin: boolean }) {
   return <>
-    <form className="filters"><label>Property<PropertySelect properties={properties} current={property?.id} /></label><button>Open listing</button></form>
+    <form className="filters filter-bar"><label>Property<PropertySelect properties={properties} current={property?.id} /></label><button>Open listing</button></form>
     {admin && <details className="panel"><summary>New listing</summary><Form task="create" className="filters">
       <label>Name<input name="name" required /></label><label>Listing slug<input name="property" pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
       <label>Type<select name="kind"><option value="villa">Villa</option><option value="hotel">Hotel</option></select></label><button className="primary">Create draft</button>
     </Form></details>}
     {property && <>
       <section className="panel">
-        <div className="heading"><h2>{property.name}</h2><span className="status">{property.published ? "Published" : "Draft"}</span>
+        <div className="heading"><h2>{property.name}</h2><PropertyStatus property={property} />
           {admin && <Form task="publish" property={property.id} className="inline"><button name="published" value={String(!property.published)}>{property.published ? "Unpublish" : "Approve and publish"}</button></Form>}
         </div>
         <Form task="edit" property={property.id} className="fields columns">
@@ -83,11 +93,11 @@ function Listings({ properties, property, rooms, admin }: { properties: Property
   </>;
 }
 
-function Reservations({ properties, property, rooms, bookings, admin, names, page }: { properties: Property[]; property?: Property; rooms: Room[]; bookings: Booking[]; admin: boolean; names: Map<string, string>; page: number }) {
+function Reservations({ properties, property, rooms, bookings, admin, names, page, create }: { properties: Property[]; property?: Property; rooms: Room[]; bookings: Booking[]; admin: boolean; names: Map<string, string>; page: number; create: boolean }) {
   const reservationDate = today();
   return <>
-    <form className="filters"><label>Property<PropertySelect properties={properties} current={property?.id} all /></label><button>View reservations</button></form>
-    {property && rooms.length > 0 && <details className="panel" id="new"><summary>New phone or walk-in booking</summary>
+    <form className="filters filter-bar">{create && <input type="hidden" name="new" value="1" />}<label>Property<PropertySelect properties={properties} current={property?.id} all={!create} /></label><button>{create ? "Select property" : "View reservations"}</button></form>
+    {property && rooms.length > 0 && <details className="panel" id="new" open={create || undefined}><summary>New phone or walk-in booking</summary>
       <Form task="reserve" property={property.id} className="fields columns">
         <input type="hidden" name="request" value={crypto.randomUUID()} />
         <label>Guest name<input name="name" required /></label><label>Guest phone<input name="phone" type="tel" required /></label>
@@ -141,6 +151,12 @@ function Owners({ owners, properties, assignments }: { owners: Owner[]; properti
 }
 
 const sections = { dashboard: "Overview", listings: "Listings & inventory", reservations: "Reservations", owners: "Owners" };
+const sectionDetails = {
+  dashboard: "Occupancy, upcoming arrivals and departures",
+  listings: "Property details, room types and nightly rates",
+  reservations: "Guest stays and booking status",
+  owners: "Partner access and property assignments",
+};
 const normalize = (value: unknown) => typeof value === "string" ? value : "";
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -154,52 +170,68 @@ export default async function Section({ params, searchParams }: { params: Promis
   const { section: slug } = await params;
   if (!Object.hasOwn(sections, slug)) notFound();
   const section = slug as keyof typeof sections;
-  const { db, account, admin } = await partner();
+  const test = await hasTestSession();
+  const fixture = test ? testData() : null;
+  const session = test ? null : await partner();
+  const db = session?.db;
+  const admin = test || session?.admin === true;
   if (section === "owners" && !admin) notFound();
   const query = await searchParams;
-  const assignments = !admin || section === "owners"
-    ? result<Assignment[]>(await db.from("partner_assignments").select("*")) : [];
-  const queryProperties = db.from("partner_properties").select("*").order("name");
-  const properties = admin ? result<Property[]>(await queryProperties)
-    : assignments.length ? result<Property[]>(await queryProperties.in("id", assignments.map(a => a.property_id))) : [];
+  const assignments = fixture?.assignments ?? (!admin || section === "owners" || section === "dashboard"
+    ? result<Assignment[]>(await db!.from("partner_assignments").select("*")) : []);
+  const queryProperties = db?.from("partner_properties").select("*").order("name");
+  const properties = fixture?.properties ?? (admin ? result<Property[]>(await queryProperties!)
+    : assignments.length ? result<Property[]>(await queryProperties!.in("id", assignments.map(a => a.property_id))) : []);
   const ids = properties.map(p => p.id);
   const names = new Map(properties.map(p => [p.id, p.name]));
   if (normalize(query.property) && !ids.includes(normalize(query.property))) notFound();
   const property = properties.find(p => p.id === normalize(query.property)) ?? (section === "listings" ? properties[0] : undefined);
-  const owners = admin && ["dashboard", "owners"].includes(section)
-    ? result<Owner[]>(await db.from("partner_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
+  const owners = fixture?.owners ?? (admin && ["dashboard", "owners"].includes(section)
+    ? result<Owner[]>(await db!.from("partner_accounts").select("id,email,active").eq("role", "owner").order("email")) : []);
   const owner = owners.find(o => o.id === normalize(query.owner))?.id;
   const rooms = property && ["listings","reservations"].includes(section)
-    ? result<Room[]>(await db.from("partner_rooms").select("*").eq("property_id", property.id).order("name")) : [];
+    ? fixture?.rooms.filter(room => room.property_id === property.id) ??
+      result<Room[]>(await db!.from("partner_rooms").select("*").eq("property_id", property.id).order("name")) : [];
 
   const startInput = normalize(query.start);
   const endInput = normalize(query.end);
   const start = validDate(startInput) ? startInput : today();
   const end = validDate(endInput) && Date.parse(endInput) - Date.parse(start) >= 0 && Date.parse(endInput) - Date.parse(start) <= 89 * 86400000
     ? endInput : addDays(start, 13);
-  const report = section === "dashboard" ? result<Dashboard>(await db.rpc("partner_dashboard", {
-    p_start: start, p_end: addDays(end, 1), p_property: property?.id ?? null, p_owner: owner ?? null,
-  })) : null;
+  const filteredProperties = properties.filter(p => (!property || p.id === property.id) &&
+    (!owner || assignments.some(a => a.owner_id === owner && a.property_id === p.id)));
+  const report = section !== "dashboard" ? null : fixture
+    ? testDashboard(fixture.bookings, filteredProperties.map(p => p.id), start, end)
+    : result<Dashboard>(await db!.rpc("partner_dashboard", {
+      p_start: start, p_end: addDays(end, 1), p_property: property?.id ?? null, p_owner: owner ?? null,
+    }));
   const page = Math.max(1, Math.min(100000, Math.floor(Number(normalize(query.page))) || 1));
-  const bookings = section === "reservations" && ids.length ? result<Booking[]>(await db.from("partner_reservations").select("*")
-    .in("property_id", property ? [property.id] : ids).order("check_in", { ascending: false }).order("id").range((page - 1) * 40, page * 40)) : [];
+  const bookings = section !== "reservations" || !ids.length ? [] : fixture
+    ? fixture.bookings.filter(b => !property || b.property_id === property.id)
+      .sort((a, b) => b.check_in.localeCompare(a.check_in)).slice((page - 1) * 40, page * 40 + 1)
+    : result<Booking[]>(await db!.from("partner_reservations").select("*")
+      .in("property_id", property ? [property.id] : ids).order("check_in", { ascending: false }).order("id").range((page - 1) * 40, page * 40));
 
   return <div className="shell" data-ui>
     <header><Brand light />
-      <div className="account"><span>{account.email}</span><span className="role">{admin ? "Administrator" : "Property owner"}</span><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
+      <div className="account"><div className="account-name"><strong>{session?.account.email ?? "admin"}</strong><span className="role">{admin ? "Administrator" : "Property owner"}</span></div><form action={authAction}><button name="task" value="signout">Sign out</button></form></div></header>
     <nav aria-label="Portal">{Object.entries(sections).filter(([key]) => admin || key !== "owners").map(([key, label]) =>
       <Link key={key} href={"/" + key} aria-current={key === section ? "page" : undefined}>{label}</Link>)}</nav>
     <main>
-      <div className="heading"><h1>{sections[section]}</h1>{section === "dashboard" && <Link className="primary" href="/reservations">New reservation</Link>}</div>
+      <div className="heading page-heading"><div><h1>{sections[section]}</h1><p>{sectionDetails[section]}</p></div>
+        {section === "dashboard" && <Link className="primary" href="/reservations?new=1">New reservation</Link>}
+      </div>
+      {test && <p className="notice test-notice">Test access · Sample data with read-only forms.</p>}
       {typeof query.error === "string" && <p role="alert" className="notice error">{query.error}</p>}
       {typeof query.message === "string" && <p role="status" className="notice">{query.message}</p>}
-      {report && <><form className="filters">
+      {report && <><form className="filters filter-bar">
         <label>Property<PropertySelect properties={properties} current={property?.id} all /></label>
         {admin && <label>Owner<select name="owner" defaultValue={owner ?? ""}><option value="">All owners</option>{owners.map(o => <option key={o.id} value={o.id}>{o.email}</option>)}</select></label>}
         <label>From<input type="date" name="start" defaultValue={start} required /></label><label>Through<input type="date" name="end" defaultValue={end} required /></label><button>Apply filters</button>
-      </form><DashboardView names={names} report={report} /></>}
+      </form><DashboardView names={names} report={report} />
+      <PropertyList properties={filteredProperties} /></>}
       {section === "listings" && <Listings properties={properties} property={property} rooms={rooms} admin={admin} />}
-      {section === "reservations" && <Reservations properties={properties} property={property} rooms={rooms} bookings={bookings} admin={admin} names={names} page={page} />}
+      {section === "reservations" && <Reservations properties={properties} property={property} rooms={rooms} bookings={bookings} admin={admin} names={names} page={page} create={query.new === "1"} />}
       {section === "owners" && <Owners owners={owners} properties={properties} assignments={assignments} />}
     </main>
   </div>;

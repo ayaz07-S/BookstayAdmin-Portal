@@ -5,7 +5,7 @@ type Movement = { id: string; property_id: string; guest_name: string; check_in:
 export type Dashboard = { bookings: number; cancelled: number; arrivals: Movement[]; departures: Movement[]; nights: Night[] };
 
 const dateLabel = (value: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z"));
-export function DashboardView({ report, names, reservationsHref = "/reservations" }: { report: Dashboard; names: Map<string, string>; reservationsHref?: string }) {
+export function DashboardView({ report, names }: { report: Dashboard; names: Map<string, string> }) {
   const booked = report.nights.reduce((sum, night) => sum + night.booked, 0);
   const available = report.nights.reduce((sum, night) => sum + night.available, 0);
   const max = Math.max(1, ...report.nights.map(n => n.booked + n.available));
@@ -14,9 +14,10 @@ export function DashboardView({ report, names, reservationsHref = "/reservations
     <div className="dashboard-main">
       <div className="metrics">{[["Reservations", report.bookings], ["Cancellations", report.cancelled], ["Booked unit nights", booked], ["Available unit nights", available]].map(([label, value]) =>
         <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-      <section className="panel">
-        <h2>Nightly occupancy</h2>
-        <div className="legend"><span><i />Booked</span><span><i />Available</span></div>
+      <section className="panel occupancy">
+        <div className="section-title"><h2>Nightly occupancy</h2>
+          <div className="legend"><span><i />Booked</span><span><i />Available</span></div>
+        </div>
         <div className="chart" aria-label="Booked and available units by night">
           {report.nights.map((night, index) => <div key={night.night} className="chart-column">
             <div className="bar-slot" title={dateLabel(night.night) + " · " + night.booked + " booked · " + night.available + " available"}>
@@ -33,10 +34,10 @@ export function DashboardView({ report, names, reservationsHref = "/reservations
       </section>
     </div>
     <aside className="movement">{lists.map(list => <section key={list.label}>
-      <h2>{list.label}</h2><div className="panel compact">
-        {list.rows.length ? list.rows.map(r => <div className="movement-row" key={r.id}><div><b>{r.guest_name}</b><small>{names.get(r.property_id)}</small></div><time>{dateLabel(r[list.date])}</time></div>)
+      <div className="panel compact">
+        <div className="section-title"><h2>{list.label}</h2><Link href="/reservations">View all</Link></div>
+        {list.rows.length ? list.rows.slice(0, 3).map(r => <div className="movement-row" key={r.id}><div><b>{r.guest_name}</b><small>{names.get(r.property_id)}</small></div><time dateTime={r[list.date]}>{dateLabel(r[list.date])}</time></div>)
           : <p className="empty">None in this date range.</p>}
-        <Link className="secondary" href={reservationsHref}>View reservations</Link>
       </div>
     </section>)}</aside>
   </div>;
