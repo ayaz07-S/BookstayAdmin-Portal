@@ -7,7 +7,8 @@ const base = {
 
 const properties: Property[] = [
   { ...base, id: "soulstone-villa", name: "Soulstone Villa", description: "A private pool villa in Karjat for getaways with family and friends.",
-    sleeping: "Three air-conditioned bedrooms", amenities: ["Private swimming pool", "Garden and terrace", "Fully equipped kitchen"], photos: ["/villas/soulstone/villa-and-pool.webp"] },
+    sleeping: "Three air-conditioned bedrooms", amenities: ["Private swimming pool", "Garden and terrace", "Fully equipped kitchen"],
+    photos: ["villa-and-pool", "living-room", "vaulted-bedroom"].map(name => "/villas/soulstone/" + name + ".webp") },
   { ...base, id: "karjat-river-house", kind: "hotel", name: "Karjat River House", description: "Garden rooms and family suites in Karjat.",
     sleeping: "Double rooms and family suites", amenities: ["Garden", "Parking"] },
   { ...base, id: "karjat-garden-villa", name: "Karjat Garden Villa", description: "A three-bedroom villa in Karjat.", sleeping: "Three double bedrooms", published: false },
@@ -52,6 +53,15 @@ function testReservations(): Booking[] {
 
 export function testData() {
   return { properties, rooms, owners, assignments, bookings: testReservations() };
+}
+
+export function testCalendar(bookings: Booking[], room: Room, start: string) {
+  return Array.from({ length: 14 }, (_, offset) => {
+    const night = addDays(start, offset);
+    const booked = bookings.filter(b => b.status !== "cancelled" && b.check_in <= night && night < b.check_out)
+      .reduce((sum, b) => sum + (b.rooms[room.id] ?? 0), 0);
+    return { night, rate: room.nightly_rate, booked, available: room.units - booked };
+  });
 }
 
 export function testDashboard(bookings: Booking[], propertyIds: string[], start: string, end: string) {

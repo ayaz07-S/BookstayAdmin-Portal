@@ -156,3 +156,103 @@ td:nth-child(4), td:nth-child(5), th:nth-child(4), th:nth-child(5) { text-align:
   }
   .shell > nav a { justify-content: center; padding: 6px 3px; text-align: center; font-size: 12px; }
 }
+
+.workspace-controls,
+.property-context,
+.property-context-name,
+.property-context-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.workspace-controls { align-items: flex-end; justify-content: space-between; }
+.workspace-controls .new-listing { padding: 9px 13px; }
+.property-context { gap: 18px; }
+.property-context > img { width: 116px; height: 78px; object-fit: cover; border-radius: 6px; }
+.property-context-name { display: grid; gap: 4px; }
+.property-context-name h2 { font-size: 20px; }
+.property-context-name p { color: var(--muted); }
+.property-context-actions { margin-left: auto; }
+.property-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.property-tabs a {
+  padding: 10px 13px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.property-tabs a:hover { background: var(--tint); }
+.property-tabs a[aria-current] { color: var(--ink); border-color: var(--accent); }
+.listing-panel > .fields { margin-top: 18px; }
+.listing-panel label > small { font-size: 12px; }
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  padding: 1px;
+  gap: 1px;
+  background: var(--line);
+}
+.calendar-night {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  min-height: 84px;
+  background: var(--paper);
+  text-decoration: none;
+}
+.calendar-night:hover, .calendar-night[aria-current] { background: var(--gold-tint); }
+.calendar-night[aria-current] { box-shadow: inset 0 0 0 1px var(--gold); }
+.calendar-night time { color: var(--muted); font-size: 12px; }
+.calendar-night .open-night { color: var(--accent); }
+.calendar-night .closed-night { color: #70552d; }
+.photo-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.photo-grid li { overflow: hidden; border: 1px solid var(--line); border-radius: 6px; }
+.photo-grid img, .photo-unavailable { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.photo-unavailable { padding: 12px; background: var(--tint); color: var(--muted); }
+.photo-actions { display: flex; gap: 6px; justify-content: space-between; align-items: center; padding: 8px; flex-wrap: wrap; }
+.photo-upload { border-top: 1px solid var(--line); padding-top: 14px; }
+.dashboard-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 15px; }
+.dashboard-shortcuts strong { margin-right: auto; }
+.dashboard-shortcuts a { font-weight: 600; }
+.reservations-table .booking-actions button { min-height: 34px; }
+@media (max-width: 840px) {
+  .calendar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 690px) {
+  .property-context { gap: 10px; }
+  .property-context > img { width: 78px; height: 60px; }
+  .property-context-actions { margin-left: 0; }
+  .property-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .property-tabs a { padding: 9px; text-align: center; }
+  .calendar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .calendar-night { padding: 7px; }
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reservations-table { padding: 0; }
+  .reservations-table table, .reservations-table tbody { display: block; }
+  .reservations-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .reservations-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .reservations-table tr:last-child { border: 0; }
+  .reservations-table td { border: 0; padding: 0; white-space: normal; text-align: left; }
+  .reservations-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; }
+  .reservations-table .guest-cell { grid-column: 1; grid-row: 1; }
+  .reservations-table .booking-status { grid-column: 2; grid-row: 1; justify-self: end; }
+  .reservations-table .booking-actions { grid-column: 1/-1; }
+  .reservations-table .booking-actions:empty { display: none; }
+  .reservations-table .empty { padding-inline: 12px; }
+}

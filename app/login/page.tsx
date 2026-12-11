@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const ready = test || Boolean(configuration());
   return <AuthFrame>
     <div className="entry-heading">
-      <p>Bookstay Partners</p>
+      <p>Bookstay Admin portal</p>
       <h1>{recover ? "Reset password" : "Sign in"}</h1>
     </div>
     {!ready && <p className="notice" role="status">Partner sign-in will be available once account setup is complete.</p>}

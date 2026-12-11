@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { configuration, database, partner, portalOrigin, privilegedDatabase } from "../lib/supabase";
 import { endTestSession, startTestSession, testLoginEnabled } from "../lib/test-login";
+import { bookingStatuses, validDate } from "../lib/portal-model";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const lines = (data: FormData, key: string) => field(data, key).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -53,9 +54,25 @@ export async function mutate(data: FormData) {
   const { db, admin } = await partner();
   const task = field(data, "task");
   const property = field(data, "property");
-  const section = ["edit", "upload", "create", "publish", "room", "night"].includes(task) ? "listings"
+  const section = ["edit", "photos", "upload", "create", "publish", "room", "night"].includes(task) ? "listings"
     : ["invite", "assignment", "active"].includes(task) ? "owners" : "reservations";
-  const path = "/" + section + (property && section === "listings" ? "?" + new URLSearchParams({ property }) : "");
+  const query = new URLSearchParams();
+  if (property && (section === "listings" || section === "reservations")) query.set("property", property);
+  if (task === "photos" || task === "upload") query.set("tab", "photos");
+  if (task === "room") query.set("tab", "rates");
+  if (task === "publish" && ["details", "photos", "rates", "availability"].includes(field(data, "listingTab"))) {
+    query.set("tab", field(data, "listingTab"));
+  }
+  if (task === "night") {
+    query.set("tab", "availability");
+    query.set("room", field(data, "room"));
+    if (validDate(field(data, "calendarFrom"))) query.set("from", field(data, "calendarFrom"));
+    if (validDate(field(data, "start"))) query.set("night", field(data, "start"));
+  }
+  if (task === "status" && Object.hasOwn(bookingStatuses, field(data, "filterStatus"))) {
+    query.set("status", field(data, "filterStatus"));
+  }
+  const path = "/" + section + (query.size ? "?" + query : "");
 
   try {
     if (["invite", "assignment", "active", "create", "publish"].includes(task) && !admin) throw new Error("Administrator access required");
@@ -94,9 +111,22 @@ export async function mutate(data: FormData) {
         const { error } = await db.from("partner_properties").update({
           name: field(data, "name"), location: field(data, "location"), description: field(data, "description"),
           sleeping: field(data, "sleeping"), amenities: lines(data, "amenities"), house_rules: lines(data, "rules"),
-          check_in: field(data, "check_in"), check_out: field(data, "check_out"), photos: lines(data, "photos"),
+          check_in: field(data, "check_in"), check_out: field(data, "check_out"),
         }).eq("id", property).select("id").single();
         if (error) throw new Error(error.message);
+        break;
+      }
+      case "photos": {
+        const original = data.getAll("originalPhoto").map(String);
+        const photos = data.getAll("photoPath").map(String);
+        if (new Set(photos).size !== photos.length || photos.some(path => !original.includes(path))) {
+          throw new Error("Choose photos already on this listing");
+        }
+        const expected = "{" + original.map(path => JSON.stringify(path)).join(",") + "}";
+        const { data: updated, error } = await db.from("partner_properties").update({ photos })
+          .eq("id", property).filter("photos", "eq", expected).select("id").maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!updated) throw new Error("The listing changed. Review its photos and try again.");
         break;
       }
       case "upload": {
@@ -122,6 +152,7 @@ export async function mutate(data: FormData) {
         break;
       case "night": {
         const mode = field(data, "mode");
+        if (!["block", "open", "rate", "default"].includes(mode)) throw new Error("Choose a change to apply");
         await rpc("partner_save_nights", { p_property: property, p_room: field(data, "room"), p_start: field(data, "start"), p_end: field(data, "end"),
           p_rate: mode === "rate" ? integer(data, "rate") : null, p_blocked: mode === "block" ? true : mode === "open" ? false : null });
         break;
@@ -141,8 +172,13 @@ export async function mutate(data: FormData) {
         throw new Error("Unknown action");
     }
   } catch (error) {
-    if (error instanceof Error) go(path, "error", error.message);
-    go(path, "error", "The change could not be saved");
+    const errorPath = task === "reserve" ? path + (query.size ? "&" : "?") + "new=1" : path;
+    if (error instanceof Error) go(errorPath, "error", error.message);
+    go(errorPath, "error", "The change could not be saved");
   }
-  go(path, "message", "Saved");
+  const messages: Record<string, string> = {
+    edit: "Listing details saved.", photos: "Listing photos updated.", upload: "Photo uploaded.",
+    room: "Rate and capacity saved.", night: "Calendar updated.", reserve: "Reservation added.", status: "Reservation status updated.",
+  };
+  go(path, "message", messages[task] ?? "Changes saved.");
 }

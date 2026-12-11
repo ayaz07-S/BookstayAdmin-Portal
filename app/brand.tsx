@@ -3,10 +3,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function Brand({ light = false }: { light?: boolean }) {
-  return <Link className="wordmark" href="/" aria-label="Bookstay Partners home">
+  return <Link className="wordmark" href="/" aria-label="Bookstay Admin portal home">
     <Image src={light ? "/brand/bookstay-logo-light.png" : "/brand/bookstay-logo.png"}
       alt="" width={1111} height={757} unoptimized />
-    {light && <span>Partners portal</span>}
+    {light && <span>Admin portal</span>}
   </Link>;
 }
 
