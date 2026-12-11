@@ -39,7 +39,7 @@ export async function partner() {
   const db = await database();
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login");
-  const { data: account } = await db.from("partner_accounts").select("*").eq("id", user.id).eq("active", true).maybeSingle();
+  const { data: account } = await db.from("portal_accounts").select("*").eq("id", user.id).eq("active", true).maybeSingle();
   if (!account) redirect("/login?error=Your+account+does+not+have+portal+access");
   return { db, account, admin: account.role === "admin" };
 }

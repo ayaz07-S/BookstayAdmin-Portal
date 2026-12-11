@@ -14,7 +14,7 @@ function checked({ error, data }) {
 }
 
 async function provision(email, role, property) {
-  const existing = checked(await db.from("partner_accounts").select("id,role").eq("email", email).maybeSingle());
+  const existing = checked(await db.from("portal_accounts").select("id,role").eq("email", email).maybeSingle());
   if (existing && existing.role !== role) throw new Error("Account already has a different portal role.");
   let id = existing?.id;
   if (!id) {
@@ -22,9 +22,9 @@ async function provision(email, role, property) {
       redirectTo: new URL("/auth/confirm", PORTAL_ORIGIN).href,
     }));
     id = user.id;
-    checked(await db.from("partner_accounts").insert({ id, email, role }));
+    checked(await db.from("portal_accounts").insert({ id, email, role }));
   }
-  if (property) checked(await db.from("partner_assignments").upsert(
+  if (property) checked(await db.from("portal_property_assignments").upsert(
     { owner_id: id, property_id: property }, { ignoreDuplicates: true },
   ));
 }

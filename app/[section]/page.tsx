@@ -78,7 +78,7 @@ function Reservations({ properties, property, rooms, bookings, admin, names, pag
 
 function Owners({ owners, properties, assignments }: { owners: Owner[]; properties: Property[]; assignments: Assignment[] }) {
   return <>
-    <section className="panel"><h2>Invite an owner</h2><Form task="invite" className="filters">
+    <section className="panel"><h2>Invite a property owner</h2><Form task="invite" className="filters">
       <label>Email<input name="email" type="email" required /></label><button className="primary">Send invitation</button>
     </Form></section>
     {owners.map(o => <section key={o.id} className="panel">
@@ -100,7 +100,7 @@ const sectionDetails = {
   dashboard: "Occupancy, upcoming arrivals and departures",
   listings: "Listing details, photos, rates and availability",
   reservations: "Guest stays and booking status",
-  owners: "Partner access and property assignments",
+  owners: "Property owner access and assignments",
 };
 const normalize = (value: unknown) => typeof value === "string" ? value : "";
 function result<T>(response: { data: unknown; error: { message: string } | null }): T {
@@ -120,8 +120,8 @@ export default async function Section({ params, searchParams }: { params: Promis
   if (section === "owners" && !admin) notFound();
   const query = await searchParams;
   const assignments = fixture?.assignments.filter(a => admin || a.owner_id === test?.ownerId) ?? (!admin || section === "owners" || section === "dashboard"
-    ? result<Assignment[]>(await db!.from("partner_assignments").select("*")) : []);
-  const queryProperties = db?.from("partner_properties").select("*").order("name");
+    ? result<Assignment[]>(await db!.from("portal_property_assignments").select("*")) : []);
+  const queryProperties = db?.from("portal_properties").select("*").order("name");
   const properties = fixture?.properties.filter(p => admin || assignments.some(a => a.property_id === p.id)) ?? (admin ? result<Property[]>(await queryProperties!)
     : assignments.length ? result<Property[]>(await queryProperties!.in("id", assignments.map(a => a.property_id))) : []);
   const ids = properties.map(p => p.id);
@@ -132,11 +132,11 @@ export default async function Section({ params, searchParams }: { params: Promis
   const tabQuery = normalize(query.tab);
   const tab = Object.hasOwn(listingTabs, tabQuery) ? tabQuery as ListingTab : "details";
   const owners = admin && ["dashboard", "owners"].includes(section)
-    ? fixture?.owners ?? result<Owner[]>(await db!.from("partner_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
+    ? fixture?.owners ?? result<Owner[]>(await db!.from("portal_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
   const owner = owners.find(o => o.id === normalize(query.owner))?.id;
   const rooms = property && ["listings","reservations"].includes(section)
     ? fixture?.rooms.filter(room => room.property_id === property.id) ??
-      result<Room[]>(await db!.from("partner_rooms").select("*").eq("property_id", property.id).order("name")) : [];
+      result<Room[]>(await db!.from("portal_room_types").select("*").eq("property_id", property.id).order("name")) : [];
 
   const roomQuery = normalize(query.room);
   const selectedRoom = rooms.find(room => room.id === roomQuery) ?? rooms[0];
@@ -198,7 +198,7 @@ export default async function Section({ params, searchParams }: { params: Promis
       bookings = fixture.bookings.filter(b => bookedProperties.includes(b.property_id) && (!status || b.status === status))
         .sort((a, b) => b.check_in.localeCompare(a.check_in)).slice((page - 1) * 40, page * 40 + 1);
     } else {
-      const request = db!.from("partner_reservations").select("*").in("property_id", bookedProperties);
+      const request = db!.from("portal_reservations").select("*").in("property_id", bookedProperties);
       if (status) request.eq("status", status);
       bookings = result<Booking[]>(await request.order("check_in", { ascending: false }).order("id").range((page - 1) * 40, page * 40));
     }

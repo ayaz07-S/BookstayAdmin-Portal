@@ -87,13 +87,13 @@ export async function mutate(data: FormData) {
         const email = field(data, "email").toLowerCase();
         const { data: { user }, error } = await client.auth.admin.inviteUserByEmail(email, { redirectTo: portalOrigin() + "/auth/confirm" });
         if (error || !user) throw new Error(error?.message ?? "Invitation could not be created");
-        const result = await client.from("partner_accounts").insert({ id: user.id, email, role: "owner" });
+        const result = await client.from("portal_accounts").insert({ id: user.id, email, role: "owner" });
         if (result.error) throw new Error(result.error.message);
         break;
       }
       case "assignment": {
         const owner = field(data, "owner");
-        const records = db.from("partner_assignments");
+        const records = db.from("portal_property_assignments");
         const result = field(data, "mode") === "remove"
           ? await records.delete().eq("owner_id", owner).eq("property_id", property)
           : await records.upsert({ owner_id: owner, property_id: property }, { ignoreDuplicates: true });
@@ -108,7 +108,7 @@ export async function mutate(data: FormData) {
         await rpc("partner_admin_property", { p_id: property, p_name: field(data, "name"), p_kind: field(data, "kind"), p_published: task === "create" ? null : field(data, "published") === "true" });
         break;
       case "edit": {
-        const { error } = await db.from("partner_properties").update({
+        const { error } = await db.from("portal_properties").update({
           name: field(data, "name"), location: field(data, "location"), description: field(data, "description"),
           sleeping: field(data, "sleeping"), amenities: lines(data, "amenities"), house_rules: lines(data, "rules"),
           check_in: field(data, "check_in"), check_out: field(data, "check_out"),
@@ -123,7 +123,7 @@ export async function mutate(data: FormData) {
           throw new Error("Choose photos already on this listing");
         }
         const expected = "{" + original.map(path => JSON.stringify(path)).join(",") + "}";
-        const { data: updated, error } = await db.from("partner_properties").update({ photos })
+        const { data: updated, error } = await db.from("portal_properties").update({ photos })
           .eq("id", property).filter("photos", "eq", expected).select("id").maybeSingle();
         if (error) throw new Error(error.message);
         if (!updated) throw new Error("The listing changed. Review its photos and try again.");
