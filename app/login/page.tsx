@@ -14,7 +14,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <p>Bookstay Admin portal</p>
       <h1>{recover ? "Reset password" : "Sign in"}</h1>
     </div>
-    {!ready && <p className="notice" role="status">Partner sign-in will be available once account setup is complete.</p>}
+    {!ready && <p className="notice" role="status">Property owner sign-in will be available once account setup is complete.</p>}
     {test && <p className="notice" role="status">Test access · Sample reservations and inventory</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
     {message && <p className="notice" role="status">{message}</p>}

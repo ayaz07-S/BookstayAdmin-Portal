@@ -10,5 +10,6 @@ export async function GET(request: Request) {
     const { error } = await db.auth.verifyOtp({ token_hash: token, type });
     if (!error) redirect(portalOrigin() + "/password");
   }
+  if (!token && !type) redirect(portalOrigin() + "/auth/complete");
   redirect(portalOrigin() + "/login?error=This+link+is+invalid+or+expired");
 }

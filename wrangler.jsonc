@@ -4,6 +4,9 @@
   "compatibility_date": "2026-12-08",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "vars": { "BOOKSTAY_TEST_LOGIN": "1" },
+  "vars": {
+    "BOOKSTAY_TEST_LOGIN": "0",
+    "PORTAL_ORIGIN": "https://bookstay-partners.svgwire-com.workers.dev"
+  },
   "assets": { "binding": "ASSETS", "directory": ".open-next/assets" }
 }

@@ -7,6 +7,6 @@ node_modules/
 .taste-skill/
 .npm-cache/
 .env*
-!.env.example
 next-env.d.ts
 private-data/
+supabase/.temp/
