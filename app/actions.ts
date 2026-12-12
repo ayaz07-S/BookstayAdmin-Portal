@@ -41,7 +41,7 @@ export async function authAction(data: FormData) {
   if (!email) go("/login", "error", "Check your account ID and password");
   const { data: auth, error } = await db.auth.signInWithPassword({ email, password });
   if (error || !auth.user) go("/login", "error", "Check your account ID and password");
-  const account = await db.from("portal_accounts").select("id").eq("id", auth.user.id).eq("active", true).maybeSingle();
+  const account = await db.rpc("partner_read_accounts").select("id").eq("id", auth.user.id).eq("active", true).maybeSingle();
   if (!account.data) {
     await db.auth.signOut({ scope: "local" });
     go("/login", "error", "This account does not have portal access");
@@ -89,7 +89,7 @@ export async function mutate(data: FormData) {
         const password = String(data.get("password") ?? "");
         if (!validPassword(password)) throw new Error("Use at least 12 characters with a letter and a digit, and at most 72 bytes.");
         const client = privilegedDatabase();
-        const owner = await client.from("portal_accounts").select("id").eq("id", id).eq("role", "owner").maybeSingle();
+        const owner = await client.rpc("partner_read_accounts").select("id").eq("id", id).eq("role", "owner").maybeSingle();
         if (!owner.data) throw new Error("Property owner account not found");
         const { error } = await client.auth.admin.updateUserById(id, { password });
         if (error) throw new Error(error.message);

@@ -39,8 +39,11 @@ await db.query("insert into auth.users (id,phone,phone_confirmed_at) values ($1,
 await db.query("insert into public.portal_accounts (id,email,role) values ($1,'admin@example.com','admin'),($2,'villa@example.com','owner'),($3,'hotel@example.com','owner')",[admin,villaOwner,hotelOwner]);
 await db.query("insert into public.portal_property_assignments values ($1,'soulstone-villa'),($2,'preview-hotel')",[villaOwner,hotelOwner]);
 await db.exec(await readFile("supabase/migrations/202612110005_two_portal_tables.sql", "utf8"));
+await db.exec(await readFile("supabase/migrations/202612130001_portal_read_functions.sql", "utf8"));
+await db.exec(await readFile("supabase/migrations/202612130002_remove_portal_views.sql", "utf8"));
 assert.deepEqual((await db.query("select tablename from pg_tables where schemaname in ('public','partners_private') order by tablename")).rows,
   [{tablename:"portal_properties"},{tablename:"portal_reservations"}]);
+assert.equal((await db.query("select viewname from pg_views where schemaname = 'public' and viewname like 'portal_%'")).rows.length,0);
 async function as(user, role="authenticated") {
   await db.exec("reset role");
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
@@ -48,6 +51,8 @@ async function as(user, role="authenticated") {
 }
 const rows = async (sql,args) => (await db.query(sql,args)).rows;
 await as("", "anon");
+await assert.rejects(db.exec("select * from public.partner_read_accounts()"), /permission denied/);
+await assert.rejects(db.exec("select * from public.partner_read_assignments()"), /permission denied/);
 assert.equal((await rows("select id from public.portal_properties")).length,1);
 await assert.rejects(db.exec("select owner_ids from public.portal_properties"), /permission denied/);
 assert.ok((await rows("select * from public.partner_calendar('preview-hotel','2026-12-25','2026-12-26')")).length === 0);
@@ -55,29 +60,31 @@ assert.deepEqual((await rows("select rate, meal_included, booked from public.par
   .map(n=>[n.rate,n.meal_included,n.booked]),[[15000,false,null],[25000,false,null],[25000,false,null],[18000,false,null],[15000,false,null],[15000,false,null],[15000,false,null],[70000,true,null],[18000,false,null]]);
 
 await as(villaOwner);
-assert.equal((await rows("select role from public.portal_accounts"))[0].role,"owner");
+assert.equal((await rows("select role from public.partner_read_accounts()"))[0].role,"owner");
 assert.equal((await rows("select id from public.portal_properties")).length,1);
 assert.equal((await rows("update public.portal_properties set name='No' where id='preview-hotel' returning id")).length,0);
 await assert.rejects(db.exec("insert into storage.objects values ('partner-photos','preview-hotel/x.webp')"),/row-level security/);
 await db.exec("insert into storage.objects values ('partner-photos','soulstone-villa/x.webp')");
 await db.exec("select public.partner_append_photo('soulstone-villa','soulstone-villa/x.webp')");
 await as("", "anon");
+await assert.rejects(db.exec("select * from public.partner_read_accounts()"), /permission denied/);
+await assert.rejects(db.exec("select * from public.partner_read_assignments()"), /permission denied/);
 assert.equal((await rows("select * from storage.objects")).length,1);
 
 await as(admin);
 assert.equal((await rows("select id from public.portal_properties")).length,2);
 await db.exec("select public.partner_admin_property('preview-hotel','','',true)");
 await db.query("select public.partner_set_assignment($1,'preview-hotel',false)",[hotelOwner]);
-assert.equal((await rows("select owner_id from public.portal_property_assignments where property_id='preview-hotel'")).length,0);
+assert.equal((await rows("select owner_id from public.partner_read_assignments() where property_id='preview-hotel'")).length,0);
 await db.query("select public.partner_set_assignment($1,'preview-hotel',true)",[hotelOwner]);
 await db.exec("select public.partner_save_room('soulstone-villa',null,'Garden suite',2,2,4500)");
-assert.equal((await rows("select id from public.portal_room_types where property_id='soulstone-villa'")).length,2);
-const [suite] = await rows("select id from public.portal_room_types where name='Garden suite'");
+assert.equal((await rows("select id from public.partner_read_rooms('soulstone-villa') where property_id='soulstone-villa'")).length,2);
+const [suite] = await rows("select id from public.partner_read_rooms('soulstone-villa') where name='Garden suite'");
 await db.query("select public.partner_save_nights('soulstone-villa',$1,'2026-12-25','2026-12-25',5000,null)",[suite.id]);
 await db.query("select public.partner_save_nights('soulstone-villa',$1,'2026-12-25','2026-12-25',null,true)",[suite.id]);
 assert.deepEqual((await rows("select rate,available from public.partner_calendar('soulstone-villa','2026-12-25','2026-12-26') where room_id=$1",[suite.id]))[0],{rate:5000,available:0});
-const [hotel] = await rows("select id from public.portal_room_types where name='Garden double'");
-const [villa] = await rows("select id from public.portal_room_types where property_id='soulstone-villa' and name='Whole villa'");
+const [hotel] = await rows("select id from public.partner_read_rooms('preview-hotel') where name='Garden double'");
+const [villa] = await rows("select id from public.partner_read_rooms('soulstone-villa') where property_id='soulstone-villa' and name='Whole villa'");
 const start = new Date(Date.now()+86400000*14).toISOString().slice(0,10);
 const end = new Date(Date.now()+86400000*15).toISOString().slice(0,10);
 const key = n => "10000000-0000-0000-0000-" + String(n).padStart(12,"0");

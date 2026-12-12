@@ -122,7 +122,7 @@ export default async function Section({ params, searchParams }: { params: Promis
   if (section === "owners" && !admin) notFound();
   const query = await searchParams;
   const assignments = fixture?.assignments.filter(a => admin || a.owner_id === test?.ownerId) ?? (!admin || section === "owners" || section === "dashboard"
-    ? result<Assignment[]>(await db!.from("portal_property_assignments").select("*")) : []);
+    ? result<Assignment[]>(await db!.rpc("partner_read_assignments")) : []);
   const queryProperties = db?.from("portal_properties").select(propertyFields).order("name");
   const properties = fixture?.properties.filter(p => admin || assignments.some(a => a.property_id === p.id)) ?? (admin ? result<Property[]>(await queryProperties!)
     : assignments.length ? result<Property[]>(await queryProperties!.in("id", assignments.map(a => a.property_id))) : []);
@@ -134,11 +134,11 @@ export default async function Section({ params, searchParams }: { params: Promis
   const tabQuery = normalize(query.tab);
   const tab = Object.hasOwn(listingTabs, tabQuery) ? tabQuery as ListingTab : "details";
   const owners = admin && ["dashboard", "owners"].includes(section)
-    ? fixture?.owners ?? result<Owner[]>(await db!.from("portal_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
+    ? fixture?.owners ?? result<Owner[]>(await db!.rpc("partner_read_accounts").select("id,email,active").eq("role", "owner").order("email")) : [];
   const owner = owners.find(o => o.id === normalize(query.owner))?.id;
   const rooms = property && ["listings","reservations"].includes(section)
     ? fixture?.rooms.filter(room => room.property_id === property.id) ??
-      result<Room[]>(await db!.from("portal_room_types").select("*").eq("property_id", property.id).order("name")) : [];
+      result<Room[]>(await db!.rpc("partner_read_rooms", { p_property: property.id }).order("name")) : [];
 
   const roomQuery = normalize(query.room);
   const selectedRoom = rooms.find(room => room.id === roomQuery) ?? rooms[0];
