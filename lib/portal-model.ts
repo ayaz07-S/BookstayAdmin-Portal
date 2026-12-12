@@ -1,4 +1,5 @@
 export type Property = { id: string; kind: string; name: string; location: string; description: string; sleeping: string; amenities: string[]; house_rules: string[]; check_in: string; check_out: string; photos: string[]; published: boolean };
+export const propertyFields = "id,kind,name,location,description,amenities,sleeping,house_rules,check_in,check_out,photos,published";
 export type Room = { id: string; name: string; units: number; capacity: number; nightly_rate: number };
 export type CalendarNight = { night: string; rate: number; booked: number; available: number };
 export type Owner = { id: string; email: string; active: boolean };

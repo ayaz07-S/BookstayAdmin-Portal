@@ -35,7 +35,8 @@ export async function authAction(data: FormData) {
   if (!configuration()) go("/login", "error", "Supabase connection is required");
   const db = await database();
   if (task !== "signin") go("/login", "error", "Unknown sign-in action");
-  const email = accountEmail(field(data, "accountId"));
+  const identifier = field(data, "accountId");
+  const email = identifier.includes("@") ? identifier.toLowerCase() : accountEmail(identifier);
   const password = String(data.get("password") ?? "");
   if (!email) go("/login", "error", "Check your account ID and password");
   const { data: auth, error } = await db.auth.signInWithPassword({ email, password });
@@ -96,11 +97,7 @@ export async function mutate(data: FormData) {
       }
       case "assignment": {
         const owner = field(data, "owner");
-        const records = db.from("portal_property_assignments");
-        const result = field(data, "mode") === "remove"
-          ? await records.delete().eq("owner_id", owner).eq("property_id", property)
-          : await records.upsert({ owner_id: owner, property_id: property }, { ignoreDuplicates: true });
-        if (result.error) throw new Error(result.error.message);
+        await rpc("partner_set_assignment", { p_owner: owner, p_property: property, p_assigned: field(data, "mode") !== "remove" });
         break;
       }
       case "active":

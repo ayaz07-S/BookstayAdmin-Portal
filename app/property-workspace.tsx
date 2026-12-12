@@ -11,15 +11,15 @@ export const listingUrl = (property: string, tab: ListingTab = "details", params
   "/listings?" + new URLSearchParams({ property, tab, ...params });
 
 function RoomForm({ property, room }: { property: Property; room?: Room }) {
-  const villa = property.kind === "villa";
+
   return <Form task="room" property={property.id} className="filters">
     <input type="hidden" name="room" value={room?.id ?? ""} />
-    <label>{villa ? "Unit name" : "Room type"}<input name="name" required defaultValue={room?.name ?? (villa ? "Whole villa" : "")} /></label>
-    {villa ? <input type="hidden" name="units" value="1" />
-      : <label>Rooms available<input type="number" name="units" min="1" max="1000" required defaultValue={room?.units ?? 1} /></label>}
-    <label>{villa ? "Maximum guests" : "Guests per room"}<input type="number" name="capacity" min="1" max="1000" required defaultValue={room?.capacity ?? 2} /></label>
+    <label>Room type<input name="name" required defaultValue={room?.name ?? ""} /></label>
+
+      <label>Rooms available<input type="number" name="units" min="1" max="1000" required defaultValue={room?.units ?? 1} /></label>
+    <label>Guests per room<input type="number" name="capacity" min="1" max="1000" required defaultValue={room?.capacity ?? 2} /></label>
     <label>Default nightly rate (₹)<input type="number" name="rate" min="0" required defaultValue={room?.nightly_rate} /></label>
-    <button>{room ? "Save rate and capacity" : villa ? "Set up villa" : "Add room type"}</button>
+    <button>{room ? "Save rate and capacity" : "Add room type"}</button>
   </Form>;
 }
 
@@ -43,7 +43,7 @@ function Calendar({ property, rooms, room, calendar, start, selected, unavailabl
   property: Property; rooms: Room[]; room?: Room; calendar: CalendarNight[]; start: string; selected: string; unavailable: boolean;
 }) {
   if (!room) return <section className="panel listing-panel"><h2>Set up your inventory</h2>
-    <p>Add {property.kind === "villa" ? "the villa rate and guest capacity" : "a room type"} to manage its availability.</p>
+    <p>Add a room type to manage its availability.</p>
     <Link className="secondary" href={listingUrl(property.id, "rates")}>Open rates</Link>
   </section>;
   const url = (date: string, night?: string) => listingUrl(property.id, "availability", {
@@ -110,7 +110,7 @@ export function Listings({ properties, property, rooms, admin, tab, photos, cale
         {property.id === "soulstone-villa" && <Image src="/brand/soulstone-villa.webp" alt="" width={152} height={108} unoptimized />}
         <div className="property-context-name">
           <div className="inline"><h2>{property.name}</h2><PropertyStatus property={property} /></div>
-          <p>{[property.kind === "villa" ? "Whole villa" : "Hotel", property.location].filter(Boolean).join(" · ")}</p>
+          <p>{[property.kind === "villa" ? "Villa" : "Hotel", property.location].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="inline property-context-actions">
           <Link className="secondary" href={"/reservations?" + new URLSearchParams({ property: property.id })}>View bookings</Link>
@@ -136,10 +136,10 @@ export function Listings({ properties, property, rooms, admin, tab, photos, cale
         </Form>
       </section>}
       {tab === "rates" && <section className="panel listing-panel">
-        <div className="section-title"><h2>{property.kind === "villa" ? "Villa rate and capacity" : "Room types and rates"}</h2>
+        <div className="section-title"><h2>Room types and rates</h2>
           <Link href={listingUrl(property.id, "availability")}>Set rates for specific dates</Link></div>
         {rooms.map(room => <RoomForm key={room.id} property={property} room={room} />)}
-        {(property.kind === "hotel" || !rooms.length) && <RoomForm property={property} />}
+        <RoomForm property={property} />
       </section>}
       {tab === "availability" && <Calendar property={property} rooms={rooms} room={selectedRoom} calendar={calendar}
         start={start} selected={selected} unavailable={calendarUnavailable} />}

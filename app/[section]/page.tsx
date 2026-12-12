@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { partner } from "../../lib/supabase";
-import { addDays, bookingStatuses, money, shortDate, today, validDate, type CalendarNight, type Property, type Room, type Owner, type Assignment, type Booking } from "../../lib/portal-model";
+import { addDays, bookingStatuses, money, propertyFields, shortDate, today, validDate, type CalendarNight, type Property, type Room, type Owner, type Assignment, type Booking } from "../../lib/portal-model";
 import { testAccount } from "../../lib/test-login";
 import { testCalendar, testDashboard, testData } from "../../lib/test-data";
 import { authAction } from "../actions";
@@ -123,7 +123,7 @@ export default async function Section({ params, searchParams }: { params: Promis
   const query = await searchParams;
   const assignments = fixture?.assignments.filter(a => admin || a.owner_id === test?.ownerId) ?? (!admin || section === "owners" || section === "dashboard"
     ? result<Assignment[]>(await db!.from("portal_property_assignments").select("*")) : []);
-  const queryProperties = db?.from("portal_properties").select("*").order("name");
+  const queryProperties = db?.from("portal_properties").select(propertyFields).order("name");
   const properties = fixture?.properties.filter(p => admin || assignments.some(a => a.property_id === p.id)) ?? (admin ? result<Property[]>(await queryProperties!)
     : assignments.length ? result<Property[]>(await queryProperties!.in("id", assignments.map(a => a.property_id))) : []);
   const ids = properties.map(p => p.id);

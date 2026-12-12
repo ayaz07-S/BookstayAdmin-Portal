@@ -18,7 +18,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     {message && <p className="notice" role="status">{message}</p>}
     <form action={authAction} className="fields">
       <input type="hidden" name="task" value="signin" />
-      <label>Account ID<input name="accountId" type="text" required autoComplete="username" /></label>
+      <label>{test ? "Account ID" : "Email or account ID"}<input name="accountId" type="text" required autoComplete="username" /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       <button className="primary" disabled={!ready}>Sign in</button>
     </form>

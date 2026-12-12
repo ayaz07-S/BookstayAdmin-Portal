@@ -3,9 +3,9 @@ begin;
 insert into public.portal_properties (id,kind,name,location,description,published)
 values ('preview-hotel','hotel','Karjat River House','Karjat, Maharashtra','Test hotel for the Bookstay partner preview.',true)
 on conflict (id) do nothing;
-insert into public.portal_room_types (property_id,name,units,capacity,nightly_rate)
-values ('preview-hotel','Garden double',3,2,4200), ('preview-hotel','Family suite',2,4,6200)
-on conflict (property_id,name) do nothing;
-update public.portal_properties set published = true where id = 'soulstone-villa';
-update partners_private.settings set online_reservations = true where singleton;
+update public.portal_properties set room_inventory = jsonb_build_object(
+  gen_random_uuid(), jsonb_build_object('name','Garden double','units',3,'capacity',2,'nightly_rate',4200,'weekday_rates','{}'::jsonb),
+  gen_random_uuid(), jsonb_build_object('name','Family suite','units',2,'capacity',4,'nightly_rate',6200,'weekday_rates','{}'::jsonb)
+) where id = 'preview-hotel' and room_inventory = '{}'::jsonb;
+update public.portal_properties set published = true, online_reservations = true where id in ('soulstone-villa','preview-hotel');
 commit;
